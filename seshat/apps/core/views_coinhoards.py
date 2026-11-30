@@ -259,8 +259,15 @@ def _format_deposit_date(hoard):
             prefix = "Before" if re.search(r"\b(before|vor)\b", source, re.I) else "By"
             return f"{prefix} {_format_year(end)}"
     elif display:
-        year = r"(?:(?:BCE|CE|BC|AD)\s*)?-?\d+(?:\s*(?:BCE|CE|BC|AD))?"
-        if not re.fullmatch(rf"{year}(?:\s*(?:[-–—/]|to)\s*{year})?", display, re.I):
+        qualifier = re.match(
+            r"(?:(?:not\s+)?(?:after|before)|from|by|about|around|approximately|"
+            r"estimated|circa|ca?\.?|um|nach|vor|ab|bis|post|ante|"
+            r"early|middle|mid|late|Anfang|Mitte|Ende)\s*-?\d",
+            display,
+            re.I,
+        )
+        dated = re.match(r"-?\d", display)
+        if qualifier or (dated and ("?" in display or re.search(r"\bca?\.\s*\d", display, re.I))):
             return display
 
     if start is None:

@@ -259,6 +259,20 @@ class CoinHoardViewHelperTests(SimpleTestCase):
         hoard = CoinHoard(deposit_display="  Late medieval, uncertain  ")
         self.assertEqual(_format_deposit_date(hoard), "Late medieval, uncertain")
 
+    def test_deposit_date_does_not_replace_normalized_dates_with_import_artifacts(self):
+        for start, end, display, expected in (
+            (-99, 99, "99 BCE - 99 CE99", "99 BCE to 99 CE"),
+            (-550, -525, "550 B.C. - 525 B.C.", "550 BCE to 525 BCE"),
+            (-770, -256, "Source attributes both deposits to Eastern Zhou; chronology: https://example.org/", "770 BCE to 256 BCE"),
+        ):
+            with self.subTest(display=display):
+                hoard = CoinHoard(
+                    deposit_year_from=start,
+                    deposit_year_to=end,
+                    deposit_display=display,
+                )
+                self.assertEqual(_format_deposit_date(hoard), expected)
+
     def test_source_record_url_is_blank_for_dataset_only_coupland_row(self):
         hoard = CoinHoard(
             external_dataset_id="COUPLAND0253",
