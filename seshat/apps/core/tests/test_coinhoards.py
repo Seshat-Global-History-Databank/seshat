@@ -190,6 +190,75 @@ class CoinHoardViewHelperTests(SimpleTestCase):
 
         self.assertEqual(_format_deposit_date(hoard), "931 CE to 945 CE")
 
+    def test_deposit_date_keeps_open_bounds_open_without_display_text(self):
+        for start, end, expected in (
+            (1764, None, "From 1764 CE"),
+            (None, 1342, "By 1342 CE"),
+            (-133, None, "From 133 BCE"),
+            (None, -100, "By 100 BCE"),
+            (1764, 1764, "1764 CE"),
+            (None, None, ""),
+        ):
+            with self.subTest(start=start, end=end):
+                hoard = CoinHoard(deposit_year_from=start, deposit_year_to=end)
+                self.assertEqual(_format_deposit_date(hoard), expected)
+
+    def test_deposit_date_preserves_qualified_source_text(self):
+        for display in ("after 1764", "before 1342", "c. 1800", "Early 17th century?"):
+            with self.subTest(display=display):
+                hoard = CoinHoard(
+                    deposit_year_from=1764,
+                    deposit_year_to=1764,
+                    deposit_display=display,
+                )
+                self.assertEqual(_format_deposit_date(hoard), display)
+
+    def test_deposit_date_formats_reviewed_open_bounds(self):
+        for start, end, display, expected in (
+            (1764, None, "From/after 1764 (source: 1764 nach)", "After 1764 CE"),
+            (1604, None, "From/after 1604 (source: ab 1604)", "From 1604 CE"),
+            (1848, None, "From/after 1848 (source: ab 1835)", "From 1848 CE"),
+            (None, 1342, "Before/by 1342 (source: Before 1342)", "Before 1342 CE"),
+            (None, 1800, "Before/by 1800 (source: bis 1800)", "By 1800 CE"),
+        ):
+            with self.subTest(display=display):
+                hoard = CoinHoard(
+                    deposit_year_from=start,
+                    deposit_year_to=end,
+                    deposit_display=display,
+                )
+                self.assertEqual(_format_deposit_date(hoard), expected)
+
+    def test_deposit_date_formats_reviewed_estimates_without_source_duplication(self):
+        for start, end, display, expected in (
+            (1802, 1816, "Estimated 1802-1816 (source: Curator's estimate)", "Approximately 1802 CE to 1816 CE"),
+            (1380, 1380, "Estimated 1380 (source: um 1380)", "Approximately 1380 CE"),
+            (-133, -100, "Estimated -133--100 (source: approximate)", "Approximately 133 BCE to 100 BCE"),
+            (1380, None, "Estimated 1380 (source: estimate)", "From approximately 1380 CE"),
+            (None, 1380, "Estimated 1380 (source: estimate)", "By approximately 1380 CE"),
+        ):
+            with self.subTest(display=display):
+                hoard = CoinHoard(
+                    deposit_year_from=start,
+                    deposit_year_to=end,
+                    deposit_display=display,
+                )
+                self.assertEqual(_format_deposit_date(hoard), expected)
+
+    def test_deposit_date_normalizes_bare_and_reviewed_date_ranges(self):
+        for display in ("931-945", "931–945", "931 CE to 945 CE", "Range 931-945 (source: 931-945)"):
+            with self.subTest(display=display):
+                hoard = CoinHoard(
+                    deposit_year_from=931,
+                    deposit_year_to=945,
+                    deposit_display=display,
+                )
+                self.assertEqual(_format_deposit_date(hoard), "931 CE to 945 CE")
+
+    def test_deposit_date_keeps_display_only_dates(self):
+        hoard = CoinHoard(deposit_display="  Late medieval, uncertain  ")
+        self.assertEqual(_format_deposit_date(hoard), "Late medieval, uncertain")
+
     def test_source_record_url_is_blank_for_dataset_only_coupland_row(self):
         hoard = CoinHoard(
             external_dataset_id="COUPLAND0253",

@@ -1,4 +1,5 @@
 import csv
+import re
 from datetime import datetime
 from decimal import Decimal
 from io import StringIO
@@ -230,9 +231,43 @@ def _format_year_range(start, end):
 
 
 def _format_deposit_date(hoard):
-    range_text = _format_year_range(hoard.deposit_year_from, hoard.deposit_year_to)
+    start, end = hoard.deposit_year_from, hoard.deposit_year_to
+    range_text = _format_year_range(start, end)
     display = (hoard.deposit_display or "").strip()
-    return range_text or display
+    if start is None and end is None:
+        return display
+
+    # Reviewed imports retain a source expression after a normalized date label.
+    reviewed = re.fullmatch(
+        r"(Reported|Range|Estimated|From/after|Before/by) "
+        r"-?\d+(?:--?\d+)? \(source: (.*)\)",
+        display,
+        flags=re.DOTALL,
+    )
+    if reviewed:
+        kind, source = reviewed.groups()
+        if kind == "Estimated":
+            if start is None:
+                return f"By approximately {_format_year(end)}"
+            if end is None:
+                return f"From approximately {_format_year(start)}"
+            return f"Approximately {range_text}"
+        if kind == "From/after" and end is None:
+            prefix = "After" if re.search(r"\b(after|nach)\b", source, re.I) else "From"
+            return f"{prefix} {_format_year(start)}"
+        if kind == "Before/by" and start is None:
+            prefix = "Before" if re.search(r"\b(before|vor)\b", source, re.I) else "By"
+            return f"{prefix} {_format_year(end)}"
+    elif display:
+        year = r"(?:(?:BCE|CE|BC|AD)\s*)?-?\d+(?:\s*(?:BCE|CE|BC|AD))?"
+        if not re.fullmatch(rf"{year}(?:\s*(?:[-–—/]|to)\s*{year})?", display, re.I):
+            return display
+
+    if start is None:
+        return f"By {_format_year(end)}"
+    if end is None:
+        return f"From {_format_year(start)}"
+    return range_text
 
 
 def _coinhoard_location_label(hoard):
